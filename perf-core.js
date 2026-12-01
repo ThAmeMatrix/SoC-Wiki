@@ -99,8 +99,6 @@
 
   /* ---------- service worker (GitHub Pages / any http server) ---------- */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ });
-    });
+    navigator.serviceWorker.register('sw.js').catch(() => { /* optional */ });
   }
 })();

@@ -272,7 +272,11 @@ def main():
     unavailable=[{'name':k,'url':v['url']} for k,v in IMAGES.items() if not (ROOT/v['path']).exists()]
     archive={'builtAt':datetime.now(timezone(timedelta(hours=8))).isoformat(),'source':'https://wiki.biligame.com/llzj','expectedPages':len(INVENTORY),'pages':len(index),'expectedImages':len(IMAGES),'images':len(assets),'bytes':sum(x.stat().st_size for x in assets),'counts':dict(counts),'missingImages':sorted(MISSING_IMAGES),'unavailableImages':unavailable,'onlineMediaPages':len(EXTERNAL_PAGES),'types':TYPE_NAMES,'complete':len(index)==len(INVENTORY) and not MISSING_IMAGES and not unavailable}
     data={'pages':index,'titles':TITLES,'redirects':redirects,'archive':archive}
-    (ROOT/'data'/'index.js').write_text('window.WIKI_DATA='+dumps(data)+';window.WIKI_PAGES={};\n',encoding='utf-8')
+    (ROOT/'data'/'index.js').write_text('window.WIKI_DATA='+dumps(data)+';window.WIKI_PAGES=window.WIKI_PAGES||{};window.WIKI_DATA_META=false;\n',encoding='utf-8')
+    featured_titles={'角色图鉴库/'+name for name in ('歌洛莉亚','贝拉','伊南娜','麦莎')}
+    featured=[page for page in index if page['title'] in featured_titles]
+    meta={'pages':featured,'titles':{page['title']:page['id'] for page in featured},'redirects':{},'archive':archive}
+    (ROOT/'data'/'index.meta.js').write_text('window.WIKI_DATA='+dumps(meta)+';window.WIKI_PAGES={};window.WIKI_DATA_META=true;\n',encoding='utf-8')
     (ROOT/'data'/'search.js').write_text('window.WIKI_SEARCH='+dumps(search)+';\n',encoding='utf-8')
     (ROOT/'data'/'archive.json').write_text(json.dumps(archive,ensure_ascii=False,indent=2),encoding='utf-8')
     (ROOT/'data'/'sources.json').write_text(json.dumps(sources,ensure_ascii=False),encoding='utf-8')

@@ -8,45 +8,33 @@
   <meta name="description" content="铃兰之剑离线资料馆。角色、装备、技能、攻略，全都随身携带。">
   <title>铃兰档案馆 · 离线 Wiki</title>
   <link rel="icon" href="assets/brand/logo.webp">
+  <style>
+    html,body{margin:0;min-height:100%;background:#f5f7f4;color:#233f35;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+    body.dark{background:#15211d;color:#e7eee9}
+    .skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:8px 12px;background:#233f35;color:#fff}
+    .skip-link:focus{left:8px}
+    #sidebar{min-height:100vh;width:230px;float:left;padding:18px 12px;box-sizing:border-box;border-right:1px solid rgba(35,63,53,.12)}
+    .workspace{margin-left:230px;padding:18px 24px;min-height:100vh}
+    .topbar{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:18px}
+    .breadcrumb{font-size:14px;opacity:.8}
+    .global-search{flex:1;max-width:520px;padding:10px 14px;border-radius:10px;border:1px solid rgba(35,63,53,.18);background:rgba(255,255,255,.7);color:inherit;text-align:left}
+    .top-actions{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px}
+    #main{min-height:55vh}
+    .boot-status{padding:48px 8px;text-align:center;opacity:.7;font-size:15px}
+    @media(max-width:820px){#sidebar{display:none}.workspace{margin-left:0;padding:14px}}
+  </style>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="refinements.css">
   <link rel="stylesheet" href="character-ui.css">
   <link rel="stylesheet" href="infographic.css">
   <link rel="stylesheet" href="updates-search.css">
-<link rel="stylesheet" href="sentence-mechanics.css">
+  <link rel="stylesheet" href="sentence-mechanics.css">
   <script src="nav-config.js" defer></script>
   <script src="data/image-variants.js" defer></script>
   <script src="perf-core.js" defer></script>
-  <script src="data/index.js" defer></script>
   <script src="data/pinyin.js" defer></script>
-  <script src="data/update-baseline.js" defer></script>
-  <script src="wiki-update-convert.js" defer></script>
-  <script src="wiki-updates.js" defer></script>
-  <script src="semantic-core.js" defer></script>
-  <script src="semantic-ui.js" defer></script>
-  <script src="data/panel-data.js" defer></script>
-  <script src="data/combat-data.js" defer></script>
-  <script src="data/choice-skills.js" defer></script>
-  <script src="data/skill-switch-links.js" defer></script>
-  <script src="data/tools.js" defer></script>
-  <script src="panel-calc.js" defer></script>
-  <script src="tools-core.js" defer></script>
-<script src="catalog-core.js" defer></script>
-<script src="character-picker.js" defer></script>
-<script src="personal-data.js" defer></script>
-  <script src="infographic-core.js" defer></script>
-  <script src="infographic-canvas.js" defer></script>
-  <script src="infographic-title-image.js" defer></script>
-  <script src="infographic-ui.js" defer></script>
-  <script src="tools-ui.js" defer></script>
-  <script src="mechanics-ui.js" defer></script>
-  <script src="sentence-mechanics-ui.js" defer></script>
-  <script src="dialogues-ui.js" defer></script>
-  <script src="world-ui.js" defer></script>
-  <script src="stat-bars.js" defer></script>
-  <script src="battle-sim-core.js" defer></script>
-  <script src="battle-sim-ui.js" defer></script>
-  <script src="character-ui.js" defer></script>
+  <script src="catalog-core.js" defer></script>
+  <script src="data/index.meta.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -60,7 +48,7 @@
       <button class="global-search" data-action="search" aria-label="搜索全部资料，快捷键 Ctrl K"><span id="search-icon"></span><span>搜索名称、技能效果、攻略…</span><kbd>Ctrl K</kbd></button>
       <div class="top-actions"><span class="offline-indicator"><i></i> 离线可用</span><button class="icon-button" data-action="theme" aria-label="切换深色模式" title="切换明暗主题"></button><a href="#/archive" class="avatar" title="资料馆信息" aria-label="资料馆信息">兰</a></div>
     </header>
-    <main id="main" tabindex="-1"></main>
+    <main id="main" tabindex="-1"><div class="boot-status" role="status">正在打开资料馆…</div></main>
     <footer class="site-footer"><span>为这和平的世界，珍藏每一段旅程。</span><span>资料来自 BWIKI · 铃兰小站 <span class="footer-leaf">✧</span> 个人离线档案</span></footer>
   </div>
   <div id="compare-dock"></div>

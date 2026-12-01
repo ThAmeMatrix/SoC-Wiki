@@ -1,7 +1,25 @@
 /* Portable local UI. Network access is opt-in through the update panel. */
 'use strict';
 (async () => {
-  await window.WikiUpdates?.ready;
+  // Lightweight stub: the real update panel is loaded only when the user opens it.
+  if (!window.WikiUpdates || !window.WikiUpdates.__lazy) {
+    window.WikiUpdates = {
+      __lazy: true,
+      ready: Promise.resolve(),
+      image: src => src,
+      documents: () => ({}),
+      catalog: data => data,
+      patchSearch: () => {},
+      resolve: value => value,
+      mount: () => () => {},
+      status: () => ({phase: 'idle', message: '尚未载入更新模块。'}),
+      update: async () => { throw new Error('更新模块尚未载入，请稍后重试。'); },
+      rollback: async () => { throw new Error('更新模块尚未载入，请稍后重试。'); },
+      api: async () => { throw new Error('更新模块尚未载入，请稍后重试。'); },
+      allowed: () => false,
+    };
+  }
+  await window.WikiUpdates.ready;
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,7 +67,8 @@
     $('#main').innerHTML = '<div class="empty-state"><h1>资料文件未能载入</h1><p>请完整解压离线包，并保持 index.html 与 data、assets 文件夹在同一目录。</p><button class="button" id="reload-app">重新加载</button></div>';
     $('#reload-app').onclick = () => location.reload(); return;
   }
-  const DATA = window.WIKI_DATA, pages = DATA.pages, byId = new Map(pages.map(p => [p.id, p]));
+  let DATA = window.WIKI_DATA, pages = DATA.pages, byId = new Map(pages.map(p => [p.id, p]));
+  let fullDataReady = !window.WIKI_DATA_META;
   const TYPE_NAMES = {character:'角色图鉴',equipment:'装备图鉴',skill:'技能图鉴',status:'状态词条',talent:'天赋与个性',guide:'冒险指南',news:'最新情报',monster:'敌人图鉴'};
   // 纯客户端构建的 archive 只产出 counts，没有 types / updatedAt / builtAt 等字段；
   // 缺失时回落到内置命名表，保证侧边栏与词条类型标签仍能正常渲染。
@@ -135,7 +154,7 @@
     // 纯客户端解析的资料馆没有攻略条目，此时隐藏入口，避免指向空搜索。
     const hasGuides = !!counts.guide;
     const date = new Date();
-    return `${intro('THE TRAVELER’S COMPANION','团长，欢迎回到铃兰。','让每一次探索，都有迹可循。',`<div class="date-note"><span>你的随行资料馆</span><b>${date.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}).replace('/',' / ')}</b></div>`)}<section class="hero" aria-label="铃兰之剑离线资料馆"><div class="hero-content"><div class="hero-tag">${icon('spark',13)} 为这和平的世界 · 离线珍藏</div><h2>风起铃兰，<br>与你共赴下一段旅程。</h2><p>角色、装备、技能与攻略，一座随时相伴的资料馆。</p><div class="hero-actions"><a href="#/characters" class="button light">探索角色图鉴${icon('arrow',15)}</a>${hasGuides?`<a href="#/library/guide" class="hero-link">翻阅冒险指南${icon('arrow',14)}</a>`:''}</div></div><span class="hero-caption">${icon('pin',12)} 伊利亚 · 旅程的起点</span></section><div class="stat-grid">${[['users',counts.character,'角色档案','#/characters'],['sword',counts.equipment,'装备收藏',routeFor('equipment')],['spark',counts.skill,'技能资料',routeFor('skill')],['book',DATA.archive.pages,'收录词条','#/archive']].map(([ic,count,label,url])=>`<a class="stat-card" href="${url}"><div class="stat-icon">${icon(ic,22)}</div><div><div class="stat-value">${fmt(count)}</div><div class="stat-label">${label}</div></div>${icon('chevron',13,'arrow')}</a>`).join('')}</div><div class="home-columns"><section><div class="section-heading"><div><h2>与你并肩的伙伴</h2><div class="section-sub">CHARACTER ARCHIVE</div></div><a href="#/characters" class="text-link">全部角色${icon('arrow',13)}</a></div><div class="character-grid">${featured.map(characterCard).join('')}</div></section>${hasGuides?`<section class="home-guide"><div class="section-heading"><div><h2>冒险指南</h2><div class="section-sub">A LITTLE GUIDANCE</div></div><a href="${routeFor('guide')}" class="text-link">更多${icon('arrow',13)}</a></div><div class="guide-panel">${guides.map(([ic,title,sub,target])=>`<a class="guide-shortcut" href="${linkTo(target)}"><span class="guide-icon">${icon(ic,18)}</span><span><strong>${title}</strong><small>${sub}</small></span>${icon('chevron',13,'arrow')}</a>`).join('')}</div></section>`:''}</div><div class="home-tools"><a href="#/tools/damage">${icon('compare',20)}<span><strong>伤害计算</strong><small>实时结果与方案</small></span>${icon('chevron',14)}</a><a href="#/tools/gacha">${icon('spark',20)}<span><strong>邂逅模拟</strong><small>双卡池与保底记录</small></span>${icon('chevron',14)}</a><a href="#/tools/equipment">${icon('sword',20)}<span><strong>装备属性</strong><small>满级满星原站数据</small></span>${icon('chevron',14)}</a></div><div class="home-bottom"><section class="home-note">${icon('tree',47,'note-emblem')}<div><h3>把整座资料馆，带在身边。</h3><p>无需网络，也能随时查阅。<br>收藏心仪的角色，记下灵感，让下一场冒险更从容。</p></div></section><section class="recent-panel"><div class="section-heading"><h2>最近翻阅</h2><a href="#/history" class="text-link">查看记录${icon('arrow',13)}</a></div>${history.length ? `<div class="recent-links">${history.slice(0,5).map(id=>`<a href="${href(id)}">${esc(byId.get(id).name)}</a>`).join('')}</div>` : '<p class="muted small-text">旅途的书签，从你翻开的第一份档案开始。</p>'}</section></div>`;
+    return `${intro('THE TRAVELER’S COMPANION','团长，欢迎回到铃兰。','让每一次探索，都有迹可循。',`<div class="date-note"><span>你的随行资料馆</span><b>${date.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}).replace('/',' / ')}</b></div>`)}<section class="hero" aria-label="铃兰之剑离线资料馆"><div class="hero-content"><div class="hero-tag">${icon('spark',13)} 为这和平的世界 · 离线珍藏</div><h2>风起铃兰，<br>与你共赴下一段旅程。</h2><p>角色、装备、技能与攻略，一座随时相伴的资料馆。</p><div class="hero-actions"><a href="#/characters" class="button light">探索角色图鉴${icon('arrow',15)}</a>${hasGuides?`<a href="#/library/guide" class="hero-link">翻阅冒险指南${icon('arrow',14)}</a>`:''}</div></div><span class="hero-caption">${icon('pin',12)} 伊利亚 · 旅程的起点</span></section><div class="stat-grid">${[['users',counts.character,'角色档案','#/characters'],['sword',counts.equipment,'装备收藏',routeFor('equipment')],['spark',counts.skill,'技能资料',routeFor('skill')],['book',DATA.archive.pages,'收录词条','#/archive']].map(([ic,count,label,url])=>`<a class="stat-card" href="${url}"><div class="stat-icon">${icon(ic,22)}</div><div><div class="stat-value">${fmt(count)}</div><div class="stat-label">${label}</div></div>${icon('chevron',13,'arrow')}</a>`).join('')}</div><div class="home-columns"><section><div class="section-heading"><div><h2>与你并肩的伙伴</h2><div class="section-sub">CHARACTER ARCHIVE</div></div><a href="#/characters" class="text-link">全部角色${icon('arrow',13)}</a></div><div class="character-grid">${featured.map(characterCard).join('')}</div></section>${hasGuides?`<section class="home-guide"><div class="section-heading"><div><h2>冒险指南</h2><div class="section-sub">A LITTLE GUIDANCE</div></div><a href="${routeFor('guide')}" class="text-link">更多${icon('arrow',13)}</a></div><div class="guide-panel">${guides.map(([ic,title,sub,target])=>`<a class="guide-shortcut" href="${linkTo(target)}"><span class="guide-icon">${icon(ic,18)}</span><span><strong>${title}</strong><small>${sub}</small></span>${icon('chevron',13,'arrow')}</a>`).join('')}</div></section>`:''}</div><div class="home-tools"><a href="#/tools/damage">${icon('compare',20)}<span><strong>伤害计算</strong><small>实时结果与方案</small></span>${icon('chevron',14)}</a><a href="#/tools/gacha">${icon('spark',20)}<span><strong>邂逅模拟</strong><small>双卡池与保底记录</small></span>${icon('chevron',14)}</a><a href="#/tools/equipment">${icon('sword',20)}<span><strong>装备属性</strong><small>满级满星原站数据</small></span>${icon('chevron',14)}</a></div><div class="home-bottom"><section class="home-note">${icon('tree',47,'note-emblem')}<div><h3>把整座资料馆，带在身边。</h3><p>无需网络，也能随时查阅。<br>收藏心仪的角色，记下灵感，让下一场冒险更从容。</p></div></section><section class="recent-panel"><div class="section-heading"><h2>最近翻阅</h2><a href="#/history" class="text-link">查看记录${icon('arrow',13)}</a></div>${history.filter(id => byId.has(id)).length ? `<div class="recent-links">${history.filter(id => byId.has(id)).slice(0,5).map(id=>`<a href="${href(id)}">${esc(byId.get(id).name)}</a>`).join('')}</div>` : '<p class="muted small-text">旅途的书签，从你翻开的第一份档案开始。</p>'}</section></div>`;
   }
   function filterRow(key, label, values) { return `<div class="filter-row"><span class="filter-label">${label}</span><div class="filter-chips">${['',...values].map(v=>`<button class="chip ${catalog[key] === v ? 'active' : ''}" data-filter="${key}" data-value="${esc(v)}" aria-pressed="${catalog[key] === v}">${esc(v || '全部')}</button>`).join('')}</div></div>`; }
   function catalogView(key) {
@@ -188,6 +207,30 @@
   }
   const thumbSrc=s=>window.WikiImg?window.WikiImg.thumb(s):s;const displaySrc=s=>window.WikiImg?window.WikiImg.display(s):s;
   function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=()=>{s.remove();resolve();};s.onerror=()=>{s.remove();reject(new Error('本地文件载入失败：'+src));};document.head.appendChild(s);});}
+  const MODULES = {
+    search: ['semantic-core.js', 'semantic-ui.js'],
+    character: ['character-ui.js', 'infographic-core.js', 'stat-bars.js'],
+    mechanics: ['mechanics-ui.js', 'data/combat-data.js', 'data/choice-skills.js'],
+    sentence: ['sentence-mechanics-ui.js'],
+    dialogue: ['dialogues-ui.js'],
+    world: ['world-ui.js'],
+    tools: ['tools-core.js', 'personal-data.js', 'data/tools.js', 'panel-calc.js', 'data/panel-data.js', 'data/combat-data.js', 'data/choice-skills.js', 'data/skill-switch-links.js', 'infographic-core.js', 'infographic-canvas.js', 'infographic-title-image.js', 'character-picker.js', 'infographic-ui.js', 'stat-bars.js', 'tools-ui.js'],
+    battle: ['battle-sim-core.js', 'battle-sim-ui.js'],
+    updates: ['data/update-baseline.js', 'wiki-update-convert.js', 'wiki-updates.js'],
+    picker: ['character-picker.js'],
+  };
+  const loadedModules = new Set();
+  const loadingModules = new Map();
+  function ensureModules(names) {
+    const list = [...new Set(names)].filter(n => MODULES[n] && !loadedModules.has(n));
+    if (!list.length) return Promise.resolve();
+    const pending = Promise.all(list.map(async name => {
+      for (const src of MODULES[name]) await loadScript(src);
+      loadedModules.add(name);
+    }));
+    for (const name of list) loadingModules.set(name, pending);
+    return pending.finally(() => list.forEach(name => loadingModules.delete(name)));
+  }
   function loadPage(id){if(window.WIKI_PAGES[id])return Promise.resolve(window.WIKI_PAGES[id]);if(!pendingPages.has(id))pendingPages.set(id,loadScript(`data/pages/${id}.js`).then(()=>{if(!window.WIKI_PAGES[id])throw new Error('资料文件内容不完整');window.WIKI_PAGES[id]=window.WikiUpdates?.resolve(window.WIKI_PAGES[id])||window.WIKI_PAGES[id];window.WikiImg?.optimizeDoc(window.WIKI_PAGES[id]);return window.WIKI_PAGES[id];}).catch(e=>{pendingPages.delete(id);throw e;}));return pendingPages.get(id);}
   function loadSearch(){if(!searchPromise)searchPromise=Promise.all([window.WIKI_SEARCH?Promise.resolve():loadScript('data/search.js').then(()=>window.WikiUpdates?.patchSearch()),window.WikiSearch.prepare(pages)]).catch(e=>{searchPromise=null;throw e;});return searchPromise;}
   function saveHistory(id){history=[id,...history.filter(x=>x!==id)].slice(0,50);persist('history',history);}
@@ -312,7 +355,7 @@
       note:'数值取自客户端角色资料，不含装备与天赋；占比以可上场角色同项最高值为 100%，不含召唤物。'});
   }
   function characterPanel(p,doc){
-    window.WikiCharacter.unmount();
+    window.WikiCharacter?.unmount?.();
     const f=doc.fields,r=doc.rawFields;
     if(detailTab==='overview'){
       $('#detail-body').innerHTML=`<div class="detail-panels"><div><section class="content-card"><h2>个性 · ${esc(r['个性']||'角色个性')}</h2><div id="personality-content" class="rich-text">${r['个性']?`<a href="${linkTo('个性/'+r['个性'])}">查看个性详情 ${icon('arrow',14)}</a>`:'原站暂未收录。'}</div></section><section class="content-card"><h2>配置与养成建议</h2><div class="rich-text">${f['配置推荐']||'原站暂未提供配置建议。'}</div>${f['角色攻略']?`<h3 style="margin-top:23px">技能加点</h3><div class="rich-text">${f['角色攻略']}</div>`:''}<p class="muted small-text" style="margin-top:17px">保留原站建议，请结合版本与实际阵容参考。</p></section></div><aside>${notesBox(p.id)}<section class="content-card"><h3>档案索引</h3><div class="tag-list"><a href="#/library/equipment">装备图鉴</a><a href="${linkTo('角色秘录')}">角色秘录</a><a href="${linkTo('天赋系统')}">天赋系统</a></div></section></aside></div>`;
@@ -408,7 +451,7 @@
       }
     }
   }
-  function displayDetail(){if(!currentPage)return;window.WikiCharacter.unmount();const p=byId.get(currentPage.id);if(p.type==='character')characterDetail(p,currentPage);else if(p.type==='equipment')equipmentDetail(p,currentPage);else genericDetail(p,currentPage);linkifySwitchTerms();mountSentence();document.documentElement.style.setProperty('--reader-font',readerFont+'px');prepareSourceTables();}
+  function displayDetail(){if(!currentPage)return;window.WikiCharacter?.unmount?.();const p=byId.get(currentPage.id);if(p.type==='character')characterDetail(p,currentPage);else if(p.type==='equipment')equipmentDetail(p,currentPage);else genericDetail(p,currentPage);linkifySwitchTerms();mountSentence();document.documentElement.style.setProperty('--reader-font',readerFont+'px');prepareSourceTables();}
   function mountSentence(){
     const S=window.WikiSentence;if(!S)return;
     for(const host of $$('[data-sentence-skill]'))S.attach(host,Number(host.dataset.sentenceSkill));
@@ -471,7 +514,7 @@
     $$('[data-search-type]').forEach(b=>{b.classList.toggle('active',b.dataset.searchType===searchType);b.setAttribute('aria-pressed',String(b.dataset.searchType===searchType));});
     window.history.replaceState(null,'',searchAddress(query));
   }
-  function openSearch(){const d=$('#search-dialog');if(!d.open)d.showModal();$('#quick-search').value='';quickCursor=-1;quickResults('');$('#quick-search').focus();loadSearch().catch(()=>toast('部分搜索资料未能载入，请检查离线文件是否完整'));}
+  async function openSearch(){try{await ensureModules(['search']);}catch(e){toast(e.message);return;}const d=$('#search-dialog');if(!d.open)d.showModal();$('#quick-search').value='';quickCursor=-1;quickResults('');$('#quick-search').focus();loadSearch().catch(()=>toast('部分搜索资料未能载入，请检查离线文件是否完整'));}
   async function quickResults(query){
     syncSearchClear($('#quick-search'));
     if(!query.trim()){quickCursor=-1;const suggestions=history.slice(0,4).map(id=>byId.get(id));const featured=suggestions.length?suggestions:['歌洛莉亚','贝拉','伊南娜'].map(n=>find('角色图鉴库/'+n)).filter(Boolean);$('#quick-results').innerHTML=`<div class="quick-label">${suggestions.length?'继续翻阅':'从这些伙伴开始'}</div>${featured.map(p=>quickResult({p,hits:[]},'')).join('')}<a href="#/search" class="quick-result" data-quick-result>${icon('search',18)}<strong>打开全站搜索与筛选</strong>${icon('arrow',16,'quick-enter')}</a><div class="quick-label">可直接搜索效果：持续伤害、驱散我方减益、百分比伤害…</div>`;return;}
@@ -486,8 +529,9 @@
   <p class="muted small-text">勾选左侧导航栏要显示的入口，设置保存在当前浏览器；也可直接编辑根目录的 <code>nav-config.js</code> 作为默认值。</p>
   <div class="nav-config-list">${Object.entries(window.WIKI_NAV_CONFIG?.labels||{}).map(([k,label])=>`<label><input type="checkbox" data-nav-toggle="${k}" ${navVisible(k)?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div>
   <button class="button secondary small" data-action="nav-reset">恢复默认显示</button></section></div>`;}
-  function exportBackup(){
+  async function exportBackup(){
     try{
+      await ensureModules(['tools']);
       const D=window.WIKI_TOOLS_DATA,R=window.WikiToolRules,P=window.WikiPersonal;
       const backup={format:'socwiki-personal',version:2,exportedAt:new Date().toISOString(),favorites:[...favorites],history,comparison,notes,
         preferences:{theme:document.body.classList.contains('dark')?'dark':'light',readerFont},
@@ -501,6 +545,7 @@
   async function importBackup(file){
     if(!file)return;
     try{
+      await ensureModules(['tools']);
       if(file.size>5*1024*1024)throw new Error('备份文件过大（上限 5 MB）');
       const value=window.WikiPersonal.parse(JSON.parse(await file.text()),pages,window.WIKI_TOOLS_DATA),changes={};
       if(value.favorites)changes.favorites=[...new Set([...favorites,...value.favorites])];
@@ -527,7 +572,7 @@
   let updateCleanup=()=>{};
   async function route(){
     updateCleanup();updateCleanup=()=>{};clearTimeout(searchPageTimer);searchComposing.clear();searchReady=false;
-    window.WikiCharacter.unmount();
+    window.WikiCharacter?.unmount?.();
     window.WikiTools?.unmount();
     window.WikiDialogues?.unmount();
     window.WikiBattle?.unmount();
@@ -536,6 +581,22 @@
     if(path==='#/tools/advanced'){location.replace('#/search'+(query?'?'+query:''));return;}
     document.body.classList.remove('nav-open');document.body.classList.remove('reading');currentPage=null;detailTab='overview';starLevel=5;statLevel='max';activeRoute=path;
     window.scrollTo({top:0,behavior:'instant'});document.title='铃兰档案馆 · 离线 Wiki';nav();updateDock();setBreadcrumb('总览');
+    const moduleNeeds = path.startsWith('#/page/') ? ['character']
+      : path === '#/search' ? ['search']
+      : path === '#/dialogues' ? ['dialogue']
+      : path === '#/mechanics' || path === '#/character-mechanics' ? ['mechanics']
+      : path === '#/sentence-mechanics' ? ['sentence']
+      : ['#/maps','#/ai','#/code','#/enhance'].includes(path) ? ['world']
+      : path === '#/tools/battle' ? ['tools','world','battle']
+      : path.startsWith('#/tools') ? ['tools']
+      : path === '#/archive' ? ['tools','updates']
+      : [];
+    if (moduleNeeds.length) {
+      $('#main').innerHTML = '<div class="data-loading" role="status"><span></span>正在载入本页组件…</div>';
+      try { await ensureModules(moduleNeeds); }
+      catch (e) { if (token === renderToken) $('#main').innerHTML = empty('本页组件未能载入。', e.message, location.hash, '重试'); return; }
+      if (token !== renderToken) return;
+    }
     // Page-specific data (dialogues, maps, code, mechanics, simulator) is loaded
     // on demand so ordinary pages do not download ~18 MB of unrelated data.
     const needData=path==='#/dialogues'?['dialogues']:path==='#/mechanics'?['mechanics']:path==='#/character-mechanics'?['charmech']:(path==='#/maps'||path==='#/ai')?['world']:path==='#/code'?['code','lua','substrate']:path==='#/enhance'?['enhance']:path==='#/tools/panel'?['world']:path==='#/tools/battle'?['world','battle','cup','mech','substrate']:(path.startsWith('#/page/')&&byId.get(Number(path.split('/')[2]))?.type==='skill')?['mechanics']:[];
@@ -773,6 +834,24 @@
   window.addEventListener('hashchange',route);
   window.addEventListener('storage',e=>{if(e.key?.startsWith('socwiki.')){favorites=new Set(validIds(read('favorites',[])));notes=read('notes',{});history=validIds(read('history',[]));nav();if(activeRoute==='#/favorites')collection('favorites');}});
   document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&!e.target.src.endsWith('/assets/brand/placeholder.svg')){e.target.src='assets/brand/placeholder.svg';e.target.title='原站图片暂不可用';}},true);
+
+  // The shell renders from index.meta.js first; the complete data package is
+  // fetched in the background and swapped in before the user needs it.
+  function adoptFullData(){
+    if (window.WIKI_DATA_META || !window.WIKI_DATA || fullDataReady) return;
+    DATA = window.WIKI_DATA;
+    pages = DATA.pages;
+    byId = new Map(pages.map(p => [p.id, p]));
+    window.WIKI_PAGES = window.WIKI_PAGES || {};
+    fullDataReady = true;
+    const h = location.hash || '#/';
+    if (h === '#/' || h === '#' || h === '#/characters' || h.startsWith('#/library/') || h === '#/search' || h === '#/favorites' || h === '#/history' || h === '#/compare') route();
+  }
+  if (window.WIKI_DATA_META) {
+    const loadFullData = () => loadScript('data/index.js').then(adoptFullData).catch(() => {});
+    if ('requestIdleCallback' in window) requestIdleCallback(loadFullData, {timeout: 1200});
+    else setTimeout(loadFullData, 300);
+  }
   route();
 })();
 
