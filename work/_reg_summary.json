@@ -1,0 +1,146 @@
+{
+ "jobs": 8,
+ "wall": 886.3,
+ "serial_sum": 5920.9,
+ "speedup": 6.68,
+ "within_10min": false,
+ "over_10min_jobs": [
+  "sweep",
+  "r37",
+  "r39",
+  "r38",
+  "r40",
+  "r41",
+  "r42"
+ ],
+ "results": [
+  {
+   "name": "r38",
+   "wall": 689.6,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r38.txt",
+   "detail": ""
+  },
+  {
+   "name": "r37",
+   "wall": 669.3,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r37.txt",
+   "detail": ""
+  },
+  {
+   "name": "r40",
+   "wall": 664.0,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r40.txt",
+   "detail": ""
+  },
+  {
+   "name": "r39",
+   "wall": 663.9,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r39.txt",
+   "detail": ""
+  },
+  {
+   "name": "sweep",
+   "wall": 643.2,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_sweep.txt",
+   "detail": ""
+  },
+  {
+   "name": "r41",
+   "wall": 633.6,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r41.txt",
+   "detail": ""
+  },
+  {
+   "name": "r42",
+   "wall": 618.6,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r42.txt",
+   "detail": ""
+  },
+  {
+   "name": "r43",
+   "wall": 570.8,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r43.txt",
+   "detail": ""
+  },
+  {
+   "name": "fast",
+   "wall": 315.5,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_fast.txt",
+   "detail": ""
+  },
+  {
+   "name": "r24",
+   "wall": 180.9,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r24.txt",
+   "detail": ""
+  },
+  {
+   "name": "r25",
+   "wall": 142.5,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r25.txt",
+   "detail": ""
+  },
+  {
+   "name": "r26",
+   "wall": 49.5,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r26.txt",
+   "detail": ""
+  },
+  {
+   "name": "r21",
+   "wall": 30.8,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r21.txt",
+   "detail": ""
+  },
+  {
+   "name": "r22",
+   "wall": 20.8,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r22.txt",
+   "detail": ""
+  },
+  {
+   "name": "r23",
+   "wall": 15.6,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_r23.txt",
+   "detail": ""
+  },
+  {
+   "name": "rules",
+   "wall": 12.3,
+   "status": "ALL PASS",
+   "returncode": 0,
+   "log": "work\\_reg_rules.txt",
+   "detail": ""
+  }
+ ]
+}

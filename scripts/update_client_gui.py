@@ -348,6 +348,8 @@ class LogPanel:
     def __init__(self, app, parent, title, open_file=None, height=14):
         self.app = app
         self.opened = False
+        self.error_lines = []
+        self.error_cursor = -1
         self.outer, inner = app.card(parent, 0)
         head = tk.Frame(inner, bg=SURFACE, cursor='hand2')
         head.pack(fill='x', padx=S(20), pady=S(13))
@@ -355,6 +357,10 @@ class LogPanel:
         self.arrow.pack(side='left')
         title_label = tk.Label(head, text=title, font=(app.ui, 10, 'bold'), fg=INK, bg=SURFACE)
         title_label.pack(side='left', padx=(S(8), 0))
+        self.error_jump = app.link(head, '', self.jump_to_error, size=9, fg=RED)
+        self.error_jump.pack(side='right', padx=(S(8), 0))
+        app.link(head, '上一处错误', self.previous_error, size=9, fg=MUTED).pack(side='right', padx=(S(8), 0))
+        app.link(head, '下一处错误', self.next_error, size=9, fg=MUTED).pack(side='right', padx=(S(8), 0))
         for text, action in (('清空', self.clear), *((('打开日志文件', open_file),) if open_file else ())):
             app.link(head, text, action, size=9).pack(side='right', padx=(S(14), 0))
         self.summary = tk.Label(head, text='暂无记录', font=(app.ui, 9), fg=FAINT, bg=SURFACE, anchor='w')
@@ -375,6 +381,7 @@ class LogPanel:
         self.text.pack(side='left', fill='both', expand=True)
         self.text.tag_configure('time', foreground=FAINT)
         self.text.tag_configure('err', foreground=RED)
+        self.text.tag_configure('error_hit', foreground=INK, background='#ffd9d2', font=(app.mono, 9, 'bold'))
         self.text.tag_configure('ok', foreground=GREEN)
         self.text.tag_configure('head', foreground=GOLD, font=(app.mono, 9, 'bold'))
         self.text.configure(state='disabled')
@@ -398,7 +405,7 @@ class LogPanel:
 
     @staticmethod
     def classify(line):
-        if 'Traceback' in line or line.lstrip().startswith('File "') or '失败' in line or '出错' in line or 'Error' in line:
+        if any(k in line for k in ('Traceback', '失败', '出错', '错误', 'Error')) or line.lstrip().startswith('File "'):
             return 'err'
         if line.startswith('——'):
             return 'head'
@@ -414,23 +421,51 @@ class LogPanel:
             tag = self.classify(stripped) if stripped else None
             if stripped and not stripped.startswith('日志文件'):
                 self.summary.configure(text=elide(stripped, 96), fg=RED if tag == 'err' else MUTED)
+            line = int(self.text.index('end-1c').split('.')[0])
             match = re.match(r'^(\s*\[\d\d:\d\d:\d\d\]\s*)(.*)$', piece, re.S)
             if match:
                 self.text.insert('end', match.group(1), ('time',))
                 self.text.insert('end', match.group(2), (tag,) if tag else ())
             else:
                 self.text.insert('end', piece, (tag,) if tag else ())
+            if tag == 'err':
+                self.error_lines.append((line, stripped))
             reveal = reveal or (tag == 'err' and ('Traceback' in piece or '失败' in piece))
         self.text.see('end')
         self.text.configure(state='disabled')
+        self.error_jump.configure(text=f'错误 {len(self.error_lines)} 处' if self.error_lines else '')
         if reveal:
             self.show()
+
+    def _focus_error(self, index):
+        if not self.error_lines:
+            return
+        self.error_cursor = index % len(self.error_lines)
+        line, text = self.error_lines[self.error_cursor]
+        self.text.tag_remove('error_hit', '1.0', 'end')
+        self.text.tag_add('error_hit', f'{line}.0', f'{line}.end')
+        self.text.mark_set('insert', f'{line}.0')
+        self.text.see(f'{line}.0')
+        self.summary.configure(text=f'错误 {self.error_cursor + 1}/{len(self.error_lines)}：' + elide(text, 72), fg=RED)
+        self.show()
+
+    def next_error(self):
+        self._focus_error(self.error_cursor + 1 if self.error_cursor >= 0 else 0)
+
+    def previous_error(self):
+        self._focus_error(self.error_cursor - 1 if self.error_cursor > 0 else len(self.error_lines) - 1)
+
+    def jump_to_error(self):
+        self.next_error()
 
     def clear(self):
         self.text.configure(state='normal')
         self.text.delete('1.0', 'end')
         self.text.configure(state='disabled')
         self.summary.configure(text='暂无记录', fg=FAINT)
+        self.error_lines.clear()
+        self.error_cursor = -1
+        self.error_jump.configure(text='')
 
 
 class App(tk.Tk):
@@ -1891,10 +1926,10 @@ class App(tk.Tk):
             started = time.monotonic()
             mark(0, 'active')
             game_dir, snapshot = self.snapshot_for(chosen, game, force)
-            # 客户端已启用、只是开放时间还没到的角色也要收录：配置是完整的，
-            # 只是还没上线（新角色常常提前进包）。只有 enable=0 的废案才跳过。
-            names = [c['name'] for c in snapshot['characters'] if c.get('enabled', True)]
-            upcoming = [c['name'] for c in snapshot['characters'] if c.get('enabled', True) and not c.get('available')]
+            # 客户端提前打包的角色（包括 enable=0 但成长配置完整的远期角色）也要收录：
+            # 快照只保留成长配置完整的角色，是否上线只影响 available，不影响收录。
+            names = [c['name'] for c in snapshot['characters']]
+            upcoming = [c['name'] for c in snapshot['characters'] if not c.get('available')]
             mark(0, 'done', f"{len(snapshot['characters'])} 位角色")
             if not names:
                 mark(1, 'error')
@@ -1945,7 +1980,7 @@ class App(tk.Tk):
             notes.append(f'备份位置：{backup}' if backup else '客户端数据与资料馆一致，没有需要写入的文件。')
             if index_error:
                 tone = 'warn'
-                notes.append(f'重建索引失败：{index_error}。页面已写入，可稍后重试。')
+                notes.append(f'重建索引失败：{index_error}。页面已写入，可稍后重试；点击运行日志的「下一处错误」可逐条定位。')
             if failed:
                 tone = 'warn'
                 notes.append('以下衍生资源提取失败：' + '、'.join(failed) + '，详见运行日志。')
@@ -2022,7 +2057,7 @@ class App(tk.Tk):
             game_dir, snapshot = self.snapshot_for(chosen, game, force)
             self.step('正在比对已收录角色…')
             have, counts = self.missing_characters(snapshot)
-            missing = [c['name'] for c in snapshot['characters'] if c['name'] not in have and c.get('enabled', True)]
+            missing = [c['name'] for c in snapshot['characters'] if c['name'] not in have]
             names = [name for name in dict.fromkeys(missing) if counts[name] == 1]
             ambiguous = [name for name in dict.fromkeys(missing) if counts[name] > 1]
             for name in ambiguous:
@@ -2054,7 +2089,7 @@ class App(tk.Tk):
         def job():
             game_dir, snapshot = self.snapshot_for(chosen, game, force)
             self.step('正在生成预览（不写入）…')
-            names = [c['name'] for c in snapshot['characters'] if c.get('enabled', True)]
+            names = [c['name'] for c in snapshot['characters']]
             if not names:
                 self.step('这个版本没有可更新的角色。', False)
                 self.post_result('没有可更新的角色', note='客户端配置可能不完整。', tone='warn')

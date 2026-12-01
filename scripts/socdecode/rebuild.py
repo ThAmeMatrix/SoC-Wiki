@@ -104,6 +104,7 @@ def rebuild_equipment_stars(log=print):
     spec = importlib.util.spec_from_file_location('socwiki_rebuild_equipment', helper)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    EQUIPMENT_STAR_KEYS = module.EQUIPMENT_STAR_KEYS
     pages = ROOT / 'data' / 'pages'
     if not pages.is_dir():
         return
@@ -169,6 +170,27 @@ def rebuild_choice_pages(log=print):
     log('  战斗常量、抉择技能词条与机制规则已重建。')
 
 
+def _log_subprocess_error(text, log, limit=60):
+    """Print a subprocess traceback compactly so the real cause is findable.
+
+    A crashed process pool emits the same ``handle is closed`` traceback once
+    per worker. Deduplicating lines keeps the first cause at the top and the
+    real failure at the bottom instead of burying it under hundreds of copies.
+    """
+    lines = [line.rstrip() for line in (text or '').splitlines() if line.strip()]
+    seen = set()
+    kept = []
+    for line in lines:
+        if line in seen:
+            continue
+        seen.add(line)
+        kept.append(line)
+    if len(kept) > limit:
+        kept = kept[:limit // 2] + ['  ... 省略重复行 ...'] + kept[-(limit - limit // 2):]
+    for line in kept:
+        log('  【错误】' + line)
+
+
 def run(log=print):
     ensure_asset_map(log)
     # 语音 / 像素动作 / 立绘表情已从离线包移除，不再重建。
@@ -192,8 +214,6 @@ def run(log=print):
             if line.strip():
                 log('  ' + line.strip())
         if result.returncode:
-            for line in (result.stderr or '').splitlines():
-                if line.strip():
-                    log('  ' + line.strip())
+            _log_subprocess_error(result.stderr, log)
             raise RuntimeError(f'{label}失败（退出码 {result.returncode}）')
     log('重建完成：一图流星级文本与素材已同步。索引与搜索条目由本次更新直接合并写入。')

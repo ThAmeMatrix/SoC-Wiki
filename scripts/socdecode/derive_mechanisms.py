@@ -42,8 +42,8 @@ def constants(lua, name):
 
 def main() -> int:
     if not SRC.is_file():
-        print(f'缺少 {SRC.relative_to(ROOT)}；请先运行 scripts/socdecode/lua_scripts.py', flush=True)
-        return 1
+        print(f'跳过机制基底：缺少 {SRC.relative_to(ROOT)}；请先运行 scripts/socdecode/lua_scripts.py', flush=True)
+        return 0
     lua = load_lua()
     pool = lua['pool']
     upper = {x for x in pool if re.fullmatch(r'[A-Z][A-Z0-9_]{3,48}', x)}

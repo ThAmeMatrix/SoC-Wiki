@@ -566,7 +566,7 @@ def build_mechanics(tables, choices=None):
                 add('buff', f"施加状态：{buff or item['editorName'] or name}"
                     + (f'，持续 {turns} 回合' if turns else ''),
                     'BUFF 特效按 target_type 把状态挂到选中单位身上。状态在施放时立即生效，'
-                    f'持续 {turns or '配置表'} 回合（回合数按客户端回合结算递减），'
+                    f"持续 {turns or '配置表'} 回合（回合数按客户端回合结算递减），"
                     '同名状态通常按层数叠加或刷新持续时间；▼表示降低、▲表示提高、✕表示禁止。'
                     '状态属于「效果」，与前面的位移是同一条特效链上的独立节点，互不影响触发顺序之外的结算。',
                     raw, item['source'])

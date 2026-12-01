@@ -26,6 +26,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,9 +58,12 @@ def cover_refs() -> set[str]:
 
 
 def _variant(job):
-    """Worker: returns (kind, rel, status, src_bytes, out_bytes)."""
+    """Worker: returns (kind, rel, status, src_bytes, out_bytes).
+
+    ``status`` starts with ``error:`` for per-file failures; a worker never
+    raises on a bad image so one corrupt/huge source cannot kill the pool.
+    """
     kind, rel, force = job
-    from PIL import Image
     src = ROOT / rel
     sub = Path(rel).relative_to('assets')
     out = ASSETS / kind / sub.with_suffix('.webp')
@@ -67,6 +71,8 @@ def _variant(job):
         src_size = src.stat().st_size
         if not force and out.is_file() and out.stat().st_mtime >= src.stat().st_mtime:
             return kind, rel, 'kept', src_size, out.stat().st_size
+        from PIL import Image, ImageFile
+        ImageFile.MAX_IMAGE_PIXELS = 200_000_000
         with Image.open(src) as im:
             if getattr(im, 'is_animated', False):
                 return kind, rel, 'animated', src_size, 0
@@ -80,12 +86,22 @@ def _variant(job):
                     min(1.0, DISPLAY_WIDTH / w, DISPLAY_HEIGHT / h)
                 quality = DISPLAY_QUALITY
             target = (max(1, round(w * scale)), max(1, round(h * scale)))
-            frame = im.convert('RGBA') if im.mode in ('P', 'LA', 'RGBA') else im.convert('RGB')
-            if target != (w, h):
+            # Decode at reduced size where Pillow supports draft() (JPEG etc.).
+            # For WEBP/PNG the full frame is decoded; convert + resize in one
+            # step so only one large pixel buffer is alive at a time.
+            try:
+                im.draft('RGB', target)
+            except Exception:
+                pass
+            frame = im.convert('RGBA' if im.mode in ('P', 'LA', 'RGBA') else 'RGB')
+            if target != frame.size:
                 frame = frame.resize(target, Image.LANCZOS)
             out.parent.mkdir(parents=True, exist_ok=True)
             tmp = out.with_suffix('.tmp')
-            frame.save(tmp, 'WEBP', quality=quality, method=4)
+            try:
+                frame.save(tmp, 'WEBP', quality=quality, method=4)
+            finally:
+                frame.close()
         size = tmp.stat().st_size
         if size >= src_size * KEEP_RATIO:
             tmp.unlink()
@@ -95,7 +111,7 @@ def _variant(job):
         os.replace(tmp, out)
         return kind, rel, 'built', src_size, size
     except Exception as exc:  # pragma: no cover - reported, never fatal
-        return kind, rel, f'error: {exc}', 0, 0
+        return kind, rel, f'error: {type(exc).__name__}: {exc}', 0, 0
 
 
 def main(argv=None):
@@ -108,6 +124,9 @@ def main(argv=None):
     except ImportError:
         print('跳过图片变体：未安装 Pillow（pip install pillow）。')
         return 0
+    # A process pool that spawns one worker per core can exhaust memory when
+    # several 12 MB WEBPs are decoded at once; cap workers for image work.
+    args.workers = max(1, min(args.workers, 4))
 
     covers = cover_refs()
     jobs = []
@@ -128,20 +147,49 @@ def main(argv=None):
     status_count = {}
     started = time.time()
     done = 0
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(_variant, job) for job in jobs]
-        for fut in as_completed(futures):
-            kind, rel, status, src_size, out_size = fut.result()
-            done += 1
-            status_count[status.split(':')[0]] = status_count.get(status.split(':')[0], 0) + 1
-            if status in ('built', 'kept'):
-                available[kind].append(rel[len('assets/'):])
-                totals[kind][0] += src_size
-                totals[kind][1] += out_size
-            elif status.startswith('error'):
-                print('  ', rel, status, flush=True)
-            if done % 100 == 0 or done == len(jobs):
-                print(f'  {done}/{len(jobs)}  {time.time() - started:5.0f}s', flush=True)
+    def collect(result):
+        kind, rel, status, src_size, out_size = result
+        status_count[status.split(':')[0]] = status_count.get(status.split(':')[0], 0) + 1
+        if status in ('built', 'kept'):
+            available[kind].append(rel[len('assets/'):])
+            totals[kind][0] += src_size
+            totals[kind][1] += out_size
+        elif status.startswith('error'):
+            print('  ', rel, status, flush=True)
+
+    def run_pool(worker_count, pending):
+        """Run jobs in a pool; on a broken pool retry the remaining ones in-process."""
+        nonlocal done
+        if worker_count <= 1:
+            for job in pending:
+                collect(_variant(job))
+                done += 1
+                if done % 100 == 0 or done == len(jobs):
+                    print(f'  {done}/{len(jobs)}  {time.time() - started:5.0f}s', flush=True)
+            return
+        futures = {}
+        processed = set()
+        try:
+            with ProcessPoolExecutor(max_workers=worker_count) as pool:
+                for job in pending:
+                    futures[pool.submit(_variant, job)] = job
+                for fut in as_completed(futures):
+                    job = futures[fut]
+                    try:
+                        result = fut.result()
+                    except Exception as exc:
+                        result = _variant(job)  # worker died: retry in-process
+                    processed.add(job)
+                    collect(result)
+                    done += 1
+                    if done % 100 == 0 or done == len(jobs):
+                        print(f'  {done}/{len(jobs)}  {time.time() - started:5.0f}s', flush=True)
+        except BrokenProcessPool:
+            remaining = [job for job in pending if job not in processed]
+            print(f'  进程池中断，剩余 {len(remaining)} 张改为单进程处理。', flush=True)
+            run_pool(1, remaining)
+
+    run_pool(args.workers, jobs)
 
     # Drop stale variants whose source no longer qualifies.
     keep = {(k, r) for k in available for r in available[k]}
