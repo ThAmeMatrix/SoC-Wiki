@@ -280,6 +280,8 @@ def main():
     (ROOT/'data'/'search.js').write_text('window.WIKI_SEARCH='+dumps(search)+';\n',encoding='utf-8')
     (ROOT/'data'/'archive.json').write_text(json.dumps(archive,ensure_ascii=False,indent=2),encoding='utf-8')
     (ROOT/'data'/'sources.json').write_text(json.dumps(sources,ensure_ascii=False),encoding='utf-8')
+    css_names=['styles.css','refinements.css','character-ui.css','infographic.css','updates-search.css','sentence-mechanics.css']
+    (ROOT/'site.css').write_text('\n'.join((ROOT/name).read_text(encoding='utf8') for name in css_names),encoding='utf-8')
     from build_tools import build_tools
     build_tools()
     from build_runtime_data import main as build_runtime_data

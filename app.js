@@ -208,7 +208,7 @@
   const thumbSrc=s=>window.WikiImg?window.WikiImg.thumb(s):s;const displaySrc=s=>window.WikiImg?window.WikiImg.display(s):s;
   function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=()=>{s.remove();resolve();};s.onerror=()=>{s.remove();reject(new Error('本地文件载入失败：'+src));};document.head.appendChild(s);});}
   const MODULES = {
-    search: ['semantic-core.js', 'semantic-ui.js'],
+    search: ['data/pinyin.js', 'semantic-core.js', 'semantic-ui.js'],
     character: ['character-ui.js', 'infographic-core.js', 'stat-bars.js'],
     mechanics: ['mechanics-ui.js', 'data/combat-data.js', 'data/choice-skills.js'],
     sentence: ['sentence-mechanics-ui.js'],
@@ -581,6 +581,12 @@
     if(path==='#/tools/advanced'){location.replace('#/search'+(query?'?'+query:''));return;}
     document.body.classList.remove('nav-open');document.body.classList.remove('reading');currentPage=null;detailTab='overview';starLevel=5;statLevel='max';activeRoute=path;
     window.scrollTo({top:0,behavior:'instant'});document.title='铃兰档案馆 · 离线 Wiki';nav();updateDock();setBreadcrumb('总览');
+    if (path !== '#/' && path !== '#') {
+      $('#main').innerHTML = '<div class="data-loading" role="status"><span></span>正在载入资料索引…</div>';
+      try { await ensureFullData(); }
+      catch (e) { if (token === renderToken) $('#main').innerHTML = empty('资料索引未能载入。', e.message, location.hash, '重试'); return; }
+      if (token !== renderToken) return;
+    }
     const moduleNeeds = path.startsWith('#/page/') ? ['character']
       : path === '#/search' ? ['search']
       : path === '#/dialogues' ? ['dialogue']
@@ -835,8 +841,9 @@
   window.addEventListener('storage',e=>{if(e.key?.startsWith('socwiki.')){favorites=new Set(validIds(read('favorites',[])));notes=read('notes',{});history=validIds(read('history',[]));nav();if(activeRoute==='#/favorites')collection('favorites');}});
   document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&!e.target.src.endsWith('/assets/brand/placeholder.svg')){e.target.src='assets/brand/placeholder.svg';e.target.title='原站图片暂不可用';}},true);
 
-  // The shell renders from index.meta.js first; the complete data package is
-  // fetched in the background and swapped in before the user needs it.
+  // The shell renders from index.meta.js alone. The full data package is only
+  // fetched when the user leaves the home page, so a no-cache first visit never
+  // competes with the hero image for bandwidth.
   function adoptFullData(){
     if (window.WIKI_DATA_META || !window.WIKI_DATA || fullDataReady) return;
     DATA = window.WIKI_DATA;
@@ -844,13 +851,16 @@
     byId = new Map(pages.map(p => [p.id, p]));
     window.WIKI_PAGES = window.WIKI_PAGES || {};
     fullDataReady = true;
-    const h = location.hash || '#/';
-    if (h === '#/' || h === '#' || h === '#/characters' || h.startsWith('#/library/') || h === '#/search' || h === '#/favorites' || h === '#/history' || h === '#/compare') route();
   }
-  if (window.WIKI_DATA_META) {
-    const loadFullData = () => loadScript('data/index.js').then(adoptFullData).catch(() => {});
-    if ('requestIdleCallback' in window) requestIdleCallback(loadFullData, {timeout: 1200});
-    else setTimeout(loadFullData, 300);
+  let fullDataPromise = null;
+  function ensureFullData(){
+    if (fullDataReady) return Promise.resolve();
+    if (!fullDataPromise) {
+      fullDataPromise = loadScript('data/index.js').then(() => {
+        adoptFullData();
+      }).catch(e => { fullDataPromise = null; throw e; });
+    }
+    return fullDataPromise;
   }
   route();
 })();

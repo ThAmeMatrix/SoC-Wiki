@@ -7,14 +7,12 @@
  * The offline file:// build never registers this worker.
  */
 'use strict';
-const SHELL_CACHE = 'socwiki-shell-v2';
-const ASSET_CACHE = 'socwiki-assets-v2';
+const SHELL_CACHE = 'socwiki-shell-v3';
+const ASSET_CACHE = 'socwiki-assets-v3';
 const SHELL_FILES = [
-  './', './index.html',
-  './styles.css', './refinements.css', './character-ui.css',
-  './infographic.css', './updates-search.css', './sentence-mechanics.css',
+  './', './index.html', './site.css',
   './nav-config.js', './data/image-variants.js', './perf-core.js',
-  './data/pinyin.js', './catalog-core.js', './data/index.meta.js', './app.js',
+  './catalog-core.js', './data/index.meta.js', './app.js',
 ];
 const HASHED = /\/(?:[0-9a-f]{16,}|range-[0-9a-f]+|sprite-[0-9a-f]+)\.(?:webp|png|jpe?g|gif|svg)$/i;
 
